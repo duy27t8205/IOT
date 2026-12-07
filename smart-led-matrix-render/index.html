@@ -1,0 +1,736 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#082b68" />
+  <title>Smart LED Matrix</title>
+  <style>
+    :root {
+      --blue: #1263e8;
+      --blue-dark: #082d70;
+      --navy: #071c4b;
+      --text: #111a37;
+      --muted: #58647d;
+      --line: #e0e7f2;
+      --panel: rgba(255,255,255,.94);
+      --bg: #f2f6ff;
+      --green: #12c978;
+      --red: #e9234b;
+      --shadow: 0 3px 12px rgba(31, 59, 112, .07);
+      --radius: 17px;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: linear-gradient(180deg, #f4f7ff 0%, #edf3ff 100%);
+      font-family: Inter, "Segoe UI", Roboto, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+
+    .hero {
+      position: relative;
+      isolation: isolate;
+      min-height: 139px;
+      padding: 22px clamp(18px, 3.2vw, 50px);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      color: white;
+      border-radius: 0 0 24px 24px;
+      background: linear-gradient(112deg, #061c4b 0%, #07377f 58%, #0755b8 100%);
+      box-shadow: 0 5px 18px rgba(3, 35, 91, .16);
+    }
+    .hero::before, .hero::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      pointer-events: none;
+      transform: skewX(-34deg);
+    }
+    .hero::before {
+      width: 39%; height: 230%; right: 12%; top: -62%;
+      background: linear-gradient(90deg, transparent, rgba(20, 111, 235, .23));
+    }
+    .hero::after {
+      width: 27%; height: 230%; right: -2%; top: -64%;
+      background: linear-gradient(90deg, rgba(38, 137, 255, .05), rgba(23, 105, 225, .28));
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: clamp(17px, 2.1vw, 31px);
+      min-width: 0;
+    }
+    .matrix-logo {
+      width: 202px;
+      height: 98px;
+      padding: 8px;
+      flex: 0 0 auto;
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      gap: 4px;
+      border: 1px solid rgba(75, 153, 255, .55);
+      border-radius: 12px;
+      background: rgba(0, 12, 47, .55);
+      box-shadow: inset 0 0 15px rgba(0, 0, 0, .25), 0 0 16px rgba(20, 112, 246, .18);
+    }
+    .matrix-logo span {
+      display: block;
+      border-radius: 50%;
+      background: #1266c6;
+      box-shadow: 0 0 5px rgba(35, 144, 255, .45);
+      opacity: .82;
+    }
+    .matrix-logo span.lit {
+      background: #e0f5ff;
+      box-shadow: 0 0 5px #8bdcff, 0 0 11px #238cff;
+      opacity: 1;
+    }
+    .brand-copy { min-width: 0; }
+    .brand-copy h1 {
+      margin: 0 0 4px;
+      color: #fff;
+      font-size: clamp(28px, 3.3vw, 49px);
+      line-height: 1.06;
+      letter-spacing: .3px;
+      font-weight: 850;
+    }
+    .brand-copy p {
+      margin: 0;
+      color: rgba(255,255,255,.88);
+      font-size: clamp(15px, 1.55vw, 23px);
+    }
+    .device-status {
+      flex: 0 0 auto;
+      min-width: 210px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 11px;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      min-height: 56px;
+      padding: 0 20px;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(10, 28, 63, .45);
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: .2px;
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #ffba37;
+      box-shadow: 0 0 12px rgba(255,186,55,.75);
+    }
+    .status-pill.online { background: rgba(0, 151, 83, .28); border-color: #12d68a; }
+    .status-pill.online .status-dot { background: #16e58f; box-shadow: 0 0 13px #16e58f; }
+    .led-state {
+      display: flex; align-items: center; gap: 9px;
+      color: rgba(255,255,255,.93); font-size: 16px;
+    }
+    .led-state svg { width: 18px; height: 18px; color: #20df90; }
+
+    main {
+      width: min(100% - 48px, 1465px);
+      margin: 22px auto 30px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .panel {
+      padding: 15px 20px 17px;
+      border: 1px solid #e1e8f3;
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 0 0 12px;
+      color: #101a3c;
+      font-size: clamp(18px, 1.55vw, 23px);
+      font-weight: 800;
+    }
+    .section-title svg { width: 27px; height: 27px; flex: 0 0 auto; }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .mode-card {
+      position: relative;
+      min-height: 157px;
+      width: 100%;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      text-align: left;
+      border: 1.5px solid #dfe5ef;
+      border-radius: 15px;
+      color: var(--text);
+      background: linear-gradient(135deg, #fff 0%, #f8faff 100%);
+      box-shadow: 0 2px 5px rgba(17, 40, 80, .04);
+      cursor: pointer;
+      transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+    }
+    .mode-card:hover { transform: translateY(-1px); border-color: #8ab5ff; }
+    .mode-card.selected {
+      border: 2px solid var(--blue);
+      padding: 17.5px 19.5px;
+      background: linear-gradient(135deg, #e8f2ff 0%, #dceaff 100%);
+      box-shadow: 0 3px 10px rgba(18, 99, 232, .08);
+    }
+    .mode-icon {
+      width: 86px; height: 86px; flex: 0 0 86px;
+      display: grid; place-items: center;
+    }
+    .mode-icon svg { width: 78px; height: 78px; }
+    .mode-icon.gold { font-size: 59px; filter: drop-shadow(0 3px 2px rgba(176, 116, 0, .2)); }
+    .mode-copy { min-width: 0; flex: 1; padding-right: 12px; }
+    .mode-copy h3 { margin: 0 0 5px; font-size: clamp(17px, 1.45vw, 22px); font-weight: 800; }
+    .mode-copy p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.35; }
+    .choice {
+      position: absolute; top: 17px; right: 16px;
+      width: 29px; height: 29px; border: 2px solid #d5d9e1;
+      display: grid; place-items: center; border-radius: 50%;
+      color: white; background: transparent;
+    }
+    .selected .choice { border-color: var(--blue); background: var(--blue); }
+    .choice svg { width: 18px; height: 18px; }
+    .sensor-values {
+      display: flex; align-items: center; gap: 22px;
+      margin-top: 13px; padding-left: 0;
+    }
+    .sensor-value { text-align: center; min-width: 85px; }
+    .sensor-value small { display: block; margin-bottom: 4px; color: #43516c; font-size: 13px; font-weight: 750; }
+    .sensor-value strong { display: block; color: #155cce; font-size: 29px; line-height: 1; font-weight: 850; }
+    .sensor-divider { width: 1px; height: 45px; background: #b8c5d9; }
+    .mode-detail { display: none; margin-top: 13px; color: #155cce; font-size: 20px; font-weight: 800; }
+    .mode-card:not(.sensor-card) .mode-detail { display: block; }
+
+    .text-panel { padding-bottom: 14px; }
+    .toggle-line {
+      display: flex; align-items: center; gap: 11px;
+      margin: -2px 0 8px; color: #17213e; font-size: 17px;
+      cursor: pointer; width: fit-content;
+    }
+    .toggle-line input {
+      appearance: none; -webkit-appearance: none;
+      width: 23px; height: 23px; margin: 0;
+      border: 2px solid #aab6c9; border-radius: 5px;
+      background: #fff; cursor: pointer; position: relative;
+    }
+    .toggle-line input:checked { border-color: var(--blue); background: var(--blue); }
+    .toggle-line input:checked::after {
+      content: ""; position: absolute; left: 6px; top: 2px;
+      width: 6px; height: 11px; border: solid #fff; border-width: 0 2.5px 2.5px 0;
+      transform: rotate(45deg);
+    }
+    .text-input-wrap { position: relative; }
+    .text-input {
+      display: block; width: 100%; height: 48px;
+      padding: 0 86px 0 14px;
+      color: #17213d; background: #fff;
+      border: 1.5px solid #bcc6d7; border-radius: 13px;
+      outline: none; font-size: 18px;
+      box-shadow: inset 0 1px 2px rgba(0,0,0,.025);
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .text-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(18,99,232,.12); }
+    .text-input:disabled { color: #929bad; background: #f3f5f9; cursor: not-allowed; }
+    .counter { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #68748a; font-size: 14px; pointer-events: none; }
+
+    .range-panel { padding-top: 12px; padding-bottom: 13px; }
+    .range-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 5px; }
+    .range-heading svg { width: 27px; height: 27px; }
+    .range-heading h2 { margin: 0; font-size: 21px; font-weight: 800; }
+    .range-row { display: grid; grid-template-columns: 75px minmax(90px, 1fr) 88px 62px; align-items: center; gap: 16px; padding-left: 35px; }
+    .range-end { color: #17213e; font-size: 17px; white-space: nowrap; }
+    .range-end.right { text-align: right; }
+    input[type="range"] {
+      width: 100%; height: 8px; margin: 0;
+      appearance: none; -webkit-appearance: none;
+      border-radius: 999px; outline: none; cursor: pointer;
+      background: linear-gradient(to right, var(--blue) 0%, var(--blue) var(--range-progress, 50%), #d7dce5 var(--range-progress, 50%), #d7dce5 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none; -webkit-appearance: none;
+      width: 29px; height: 29px; border: 0; border-radius: 50%;
+      background: var(--blue); box-shadow: 0 1px 4px rgba(0,0,0,.17);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 29px; height: 29px; border: 0; border-radius: 50%; background: var(--blue);
+      box-shadow: 0 1px 4px rgba(0,0,0,.17);
+    }
+    .range-output {
+      min-width: 84px; padding: 7px 10px; border-radius: 999px;
+      color: #1260d5; background: #e2efff; text-align: center;
+      font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums;
+    }
+
+    .control-panel { padding-top: 10px; padding-bottom: 14px; }
+    .control-title { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 21px; font-weight: 800; }
+    .control-title svg { width: 29px; height: 29px; color: var(--red); }
+    .control-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 23px; padding: 0 5px; }
+    .action-btn {
+      height: 56px; display: flex; justify-content: center; align-items: center; gap: 12px;
+      border-radius: 14px; font-size: 19px; font-weight: 800; cursor: pointer;
+      transition: transform .15s, filter .15s, box-shadow .15s;
+    }
+    .action-btn:hover { filter: brightness(.98); transform: translateY(-1px); }
+    .action-btn:active { transform: translateY(0); }
+    .action-btn svg { width: 29px; height: 29px; }
+    .off-btn { color: var(--red); background: #fff1f3; border: 1.8px solid var(--red); }
+    .start-btn { color: white; background: linear-gradient(100deg, #1266ed, #0758d9); border: 1px solid #0758d9; box-shadow: 0 3px 8px rgba(18,99,232,.12); }
+    .start-btn.running { background: linear-gradient(100deg, #0c9b68, #087d58); border-color: #087d58; }
+    .notice {
+      min-height: 19px; margin: 9px 5px 0; color: #69758b;
+      font-size: 12px; text-align: right;
+    }
+
+    @media (max-width: 900px) {
+      .hero { min-height: 125px; }
+      .matrix-logo { width: 150px; height: 78px; gap: 3px; padding: 7px; }
+      .brand-copy h1 { font-size: clamp(25px, 4vw, 36px); }
+      .brand-copy p { font-size: 15px; }
+      .device-status { min-width: 170px; }
+      .status-pill { min-height: 47px; padding: 0 14px; font-size: 14px; }
+      .mode-grid { gap: 10px; }
+      .mode-card { padding: 14px 12px; gap: 9px; }
+      .mode-card.selected { padding: 13.5px 11.5px; }
+      .mode-icon { width: 58px; height: 65px; flex-basis: 58px; }
+      .mode-icon svg { width: 58px; height: 58px; }
+      .mode-icon.gold { font-size: 43px; }
+      .mode-copy h3 { font-size: 17px; }
+      .mode-copy p { font-size: 13px; }
+      .sensor-values { gap: 10px; }
+      .sensor-value { min-width: 65px; }
+      .sensor-value strong { font-size: 23px; }
+      .choice { width: 24px; height: 24px; top: 10px; right: 10px; }
+    }
+    @media (max-width: 640px) {
+      .hero { padding: 16px; min-height: 0; align-items: flex-start; gap: 12px; }
+      .brand { gap: 12px; }
+      .matrix-logo { width: 76px; height: 65px; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); gap: 3px; padding: 6px; }
+      .brand-copy h1 { font-size: 22px; line-height: 1.1; }
+      .brand-copy p { font-size: 12px; }
+      .device-status { min-width: 0; gap: 7px; align-items: flex-end; }
+      .status-pill { min-height: 34px; gap: 7px; padding: 0 9px; font-size: 10px; }
+      .status-dot { width: 9px; height: 9px; }
+      .led-state { font-size: 11px; gap: 5px; }
+      .led-state svg { width: 14px; height: 14px; }
+      main { width: calc(100% - 24px); margin: 13px auto 20px; gap: 11px; }
+      .panel { padding: 13px 13px 14px; border-radius: 14px; }
+      .section-title { font-size: 17px; gap: 8px; margin-bottom: 10px; }
+      .section-title svg { width: 23px; height: 23px; }
+      .mode-grid { grid-template-columns: 1fr; gap: 8px; }
+      .mode-card, .mode-card.selected { min-height: 105px; padding: 10px 13px; }
+      .mode-icon { width: 61px; height: 68px; flex-basis: 61px; }
+      .mode-icon svg { width: 58px; height: 58px; }
+      .mode-icon.gold { font-size: 43px; }
+      .mode-copy h3 { font-size: 17px; margin-bottom: 3px; }
+      .mode-copy p { font-size: 13px; }
+      .choice { top: 10px; right: 11px; }
+      .sensor-values { margin-top: 7px; gap: 14px; }
+      .sensor-value { min-width: 68px; }
+      .sensor-value small { font-size: 10px; }
+      .sensor-value strong { font-size: 21px; }
+      .sensor-divider { height: 35px; }
+      .mode-detail { font-size: 16px; margin-top: 7px; }
+      .toggle-line { font-size: 14px; gap: 8px; }
+      .toggle-line input { width: 21px; height: 21px; }
+      .text-input { height: 43px; font-size: 14px; padding-left: 10px; padding-right: 69px; }
+      .counter { right: 10px; font-size: 11px; }
+      .range-panel { padding-top: 11px; padding-bottom: 13px; }
+      .range-heading { gap: 8px; }
+      .range-heading svg { width: 23px; height: 23px; }
+      .range-heading h2, .control-title { font-size: 17px; }
+      .range-row { grid-template-columns: 42px minmax(65px, 1fr) 62px 39px; gap: 7px; padding-left: 0; }
+      .range-end { font-size: 12px; }
+      .range-output { min-width: 0; padding: 6px 5px; font-size: 14px; }
+      input[type="range"] { height: 6px; }
+      input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; }
+      input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+      .control-title { gap: 8px; }
+      .control-title svg { width: 25px; height: 25px; }
+      .control-buttons { gap: 9px; padding: 0; }
+      .action-btn { height: 48px; gap: 6px; border-radius: 11px; font-size: 13px; }
+      .action-btn svg { width: 21px; height: 21px; }
+      .notice { text-align: left; margin-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="brand">
+      <div class="matrix-logo" id="matrixLogo" aria-hidden="true"></div>
+      <div class="brand-copy">
+        <h1>SMART LED MATRIX</h1>
+        <p>Hệ thống điều khiển LED 8×32</p>
+      </div>
+    </div>
+    <div class="device-status">
+      <div class="status-pill" id="connectionStatus">
+        <span class="status-dot"></span>
+        <span id="connectionText">ESP32 CHƯA KẾT NỐI</span>
+      </div>
+      <div class="led-state" aria-live="polite">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 21h6v-1H9v1Zm3-20a7 7 0 0 0-4 12.74c.55.39 1 1.03 1 1.76V17h6v-1.5c0-.73.45-1.37 1-1.76A7 7 0 0 0 12 1Zm2 15h-4v-1.5c0-1.4-.75-2.44-1.84-3.21A5 5 0 1 1 17 7a4.98 4.98 0 0 1-2.16 4.29c-1.09.77-1.84 1.81-1.84 3.21V16Z"/></svg>
+        <span id="ledStatusText">LED đang tắt</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel" aria-labelledby="modeTitle">
+      <h2 class="section-title" id="modeTitle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1553ad" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/></svg>
+        Chọn chế độ hiển thị
+      </h2>
+      <div class="mode-grid" role="group" aria-label="Các chế độ hiển thị">
+        <button class="mode-card sensor-card selected" type="button" data-mode="sensor" aria-pressed="true">
+          <span class="choice" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></span>
+          <span class="mode-icon" aria-hidden="true">
+            <svg viewBox="0 0 80 80" fill="none"><path d="M34 13a7 7 0 0 1 14 0v34.2a16 16 0 1 1-14 0V13Z" stroke="#e51e4b" stroke-width="4.5" stroke-linejoin="round"/><path d="M41 26v30" stroke="#e51e4b" stroke-width="5" stroke-linecap="round"/><circle cx="41" cy="60" r="8" fill="#e51e4b"/><path d="M51 20h7M51 30h5M51 40h7" stroke="#e51e4b" stroke-width="2.5" stroke-linecap="round"/></svg>
+          </span>
+          <span class="mode-copy">
+            <h3>Nhiệt độ &amp; Độ ẩm</h3>
+            <p>Dữ liệu từ cảm biến DHT11</p>
+            <span class="sensor-values">
+              <span class="sensor-value"><small>NHIỆT ĐỘ</small><strong id="temperatureValue">28.5°C</strong></span>
+              <span class="sensor-divider" aria-hidden="true"></span>
+              <span class="sensor-value"><small>ĐỘ ẨM</small><strong id="humidityValue">65%</strong></span>
+            </span>
+          </span>
+        </button>
+
+        <button class="mode-card" type="button" data-mode="gold" aria-pressed="false">
+          <span class="choice" aria-hidden="true"></span>
+          <span class="mode-icon gold" aria-hidden="true">🪙</span>
+          <span class="mode-copy">
+            <h3>Giá vàng</h3>
+            <p>Dữ liệu từ Internet</p>
+            <span class="mode-detail" id="goldValue">Chưa có dữ liệu</span>
+          </span>
+        </button>
+
+        <button class="mode-card" type="button" data-mode="clock" aria-pressed="false">
+          <span class="choice" aria-hidden="true"></span>
+          <span class="mode-icon" aria-hidden="true">
+            <svg viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="32" stroke="#7134ce" stroke-width="5"/><path d="M40 20v21l14 9" stroke="#7134ce" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 8v5M72 40h-5M40 72v-5M8 40h5" stroke="#7134ce" stroke-width="2.5" stroke-linecap="round"/></svg>
+          </span>
+          <span class="mode-copy">
+            <h3>Ngày giờ</h3>
+            <p>Đồng bộ thời gian Internet</p>
+            <span class="mode-detail" id="clockValue">--:--:--</span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <section class="panel text-panel" aria-labelledby="textTitle">
+      <h2 class="section-title" id="textTitle">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#8135d7"/><path d="M6.5 7h11M12 7v11" stroke="white" stroke-width="2.6" stroke-linecap="round"/></svg>
+        Văn bản tùy chỉnh
+      </h2>
+      <label class="toggle-line" for="textEnabled">
+        <input type="checkbox" id="textEnabled" checked />
+        <span>Bật hiển thị văn bản Text</span>
+      </label>
+      <div class="text-input-wrap">
+        <input class="text-input" type="text" id="customText" maxlength="100" value="Chào mừng đến với hệ thống IoT" placeholder="Nhập nội dung muốn hiển thị trên LED..." aria-label="Nội dung văn bản hiển thị" />
+        <span class="counter" id="charCounter">29 / 100</span>
+      </div>
+    </section>
+
+    <section class="panel range-panel" aria-labelledby="speedTitle">
+      <div class="range-heading">
+        <svg viewBox="0 0 24 24" fill="#3158ef" aria-hidden="true"><path d="M13.2 1.5 3.8 13.1c-.4.5-.1 1.3.6 1.3h5.3l-1 8.1c-.1.8.9 1.2 1.4.5l9.5-12.1c.4-.5 0-1.3-.6-1.3h-5.4l1-7.2c.1-.8-.9-1.4-1.4-.9Z"/></svg>
+        <h2 id="speedTitle">Tốc độ chạy chữ</h2>
+      </div>
+      <div class="range-row">
+        <span class="range-end">Chậm</span>
+        <input type="range" id="speedRange" min="1" max="100" value="55" aria-label="Tốc độ chạy chữ" />
+        <output class="range-output" id="speedOutput" for="speedRange">55%</output>
+        <span class="range-end right">Nhanh</span>
+      </div>
+    </section>
+
+    <section class="panel range-panel" aria-labelledby="brightnessTitle">
+      <div class="range-heading">
+        <svg viewBox="0 0 24 24" fill="#f5a900" aria-hidden="true"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6 8.8 8.8 0 0 0 0-17.6ZM11 0h2v2h-2V0Zm0 22h2v2h-2v-2ZM0 11h2v2H0v-2Zm22 0h2v2h-2v-2ZM3.5 2.1 5 3.5 3.5 5 2.1 3.5l1.4-1.4Zm17 17 1.4 1.4-1.4 1.4-1.4-1.4 1.4-1.4Zm1.4-17L20.5 3.5 22 5l1.4-1.5-1.5-1.4ZM2.1 20.5l1.4-1.4 1.4 1.4-1.4 1.4-1.4-1.4Z"/></svg>
+        <h2 id="brightnessTitle">Độ sáng LED</h2>
+      </div>
+      <div class="range-row">
+        <span class="range-end">Thấp</span>
+        <input type="range" id="brightnessRange" min="1" max="100" value="70" aria-label="Độ sáng LED" />
+        <output class="range-output" id="brightnessOutput" for="brightnessRange">70%</output>
+        <span class="range-end right">Cao</span>
+      </div>
+    </section>
+
+    <section class="panel control-panel" aria-labelledby="controlTitle">
+      <h2 class="control-title" id="controlTitle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M5.6 5.6a9 9 0 1 0 12.8 0"/></svg>
+        Điều khiển LED
+      </h2>
+      <div class="control-buttons">
+        <button class="action-btn off-btn" id="turnOffBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M5.6 5.6a9 9 0 1 0 12.8 0"/></svg>
+          Tắt LED
+        </button>
+        <button class="action-btn start-btn" id="startBtn" type="button">
+          <svg id="startIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2L8.6 20a1.1 1.1 0 0 1-1.6-.9V4.8Z"/></svg>
+          <span id="startText">Bắt đầu hiển thị</span>
+        </button>
+      </div>
+      <p class="notice" id="actionNotice" aria-live="polite">Chế độ xem thử: các nút đang mô phỏng thao tác trên giao diện.</p>
+    </section>
+  </main>
+
+  <script>
+    /*
+      Backend được phục vụ cùng domain với website nên apiBaseUrl để trống.
+      Không đặt MQTT username/password của broker Cloud trong HTML vì người
+      truy cập website có thể xem được mã nguồn phía trình duyệt.
+    */
+    const APP_CONFIG = {
+      // Empty apiBaseUrl means use this website's own Render domain.
+      apiBaseUrl: "",
+      controlEndpoint: "/api/control"
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const state = {
+      mode: "sensor",
+      ledOn: false,
+      running: false,
+      textEnabled: true,
+      text: "Chào mừng đến với hệ thống IoT",
+      speed: 55,
+      brightness: 70
+    };
+
+    // Tạo các điểm LED trang trí trên logo.
+    const logo = $("matrixLogo");
+    for (let row = 0; row < 8; row++) {
+      for (let col = 0; col < 16; col++) {
+        const dot = document.createElement("span");
+        // Hình trái tim/ánh sáng đơn giản ở giữa ma trận.
+        const lit = (row === 1 && (col === 5 || col === 10)) ||
+          (row === 2 && [4,5,6,9,10,11].includes(col)) ||
+          (row === 3 && [5,6,7,8,9,10].includes(col)) ||
+          (row === 4 && [6,7,8,9].includes(col)) ||
+          (row === 5 && [7,8].includes(col));
+        if (lit) dot.classList.add("lit");
+        logo.appendChild(dot);
+      }
+    }
+
+    function updateRange(input, output, key) {
+      const value = Number(input.value);
+      state[key] = value;
+      output.value = `${value}%`;
+      output.textContent = `${value}%`;
+      input.style.setProperty("--range-progress", `${value}%`);
+    }
+
+    function setLedStatus() {
+      $("ledStatusText").textContent = state.ledOn ? "LED đang bật" : "LED đang tắt";
+      $("startBtn").classList.toggle("running", state.running);
+      $("startText").textContent = state.running ? "Tạm dừng hiển thị" : "Bắt đầu hiển thị";
+      $("startIcon").innerHTML = state.running
+        ? '<path d="M6 5h4v14H6zM14 5h4v14h-4z" />'
+        : '<path d="M7 4.8c0-.8.9-1.3 1.6-.9l11 7.1a1.2 1.2 0 0 1 0 2L8.6 20a1.1 1.1 0 0 1-1.6-.9V4.8Z" />';
+    }
+
+    async function sendCommand(action, extra = {}) {
+      const payload = {
+        action,
+        mode: state.mode,
+        textEnabled: state.textEnabled,
+        text: state.text,
+        speed: state.speed,
+        brightness: state.brightness,
+        ledOn: state.ledOn,
+        ...extra,
+        timestamp: new Date().toISOString()
+      };
+
+      // Gửi lệnh về Node.js backend cùng domain (localhost hoặc Render).
+      try {
+        const response = await fetch(`${APP_CONFIG.apiBaseUrl}${APP_CONFIG.controlEndpoint}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(result.message || `HTTP ${response.status}`);
+        }
+        $("actionNotice").textContent = result.demoMode
+          ? "Backend đã nhận lệnh; MQTT chưa cấu hình nên chưa gửi đến ESP32."
+          : "Đã gửi lệnh qua MQTT đến broker.";
+      } catch (error) {
+        $("actionNotice").textContent = `Không gửi được lệnh: ${error.message || "kiểm tra kết nối máy chủ"}.`;
+        console.error("Backend error:", error);
+      }
+
+      // Phát sự kiện để mã tích hợp khác có thể lắng nghe lệnh.
+      window.dispatchEvent(new CustomEvent("matrix:command", { detail: payload }));
+      return payload;
+    }
+
+    document.querySelectorAll(".mode-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".mode-card").forEach((item) => {
+          const selected = item === card;
+          item.classList.toggle("selected", selected);
+          item.setAttribute("aria-pressed", String(selected));
+        });
+        state.mode = card.dataset.mode;
+        sendCommand("set_mode");
+      });
+    });
+
+    $("textEnabled").addEventListener("change", (event) => {
+      state.textEnabled = event.target.checked;
+      $("customText").disabled = !state.textEnabled;
+      sendCommand("set_text_enabled");
+    });
+
+    $("customText").addEventListener("input", (event) => {
+      state.text = event.target.value;
+      $("charCounter").textContent = `${state.text.length} / 100`;
+    });
+    $("customText").addEventListener("change", () => sendCommand("set_text"));
+
+    $("speedRange").addEventListener("input", () => {
+      updateRange($("speedRange"), $("speedOutput"), "speed");
+    });
+    $("speedRange").addEventListener("change", () => sendCommand("set_speed"));
+
+    $("brightnessRange").addEventListener("input", () => {
+      updateRange($("brightnessRange"), $("brightnessOutput"), "brightness");
+    });
+    $("brightnessRange").addEventListener("change", () => sendCommand("set_brightness"));
+
+    $("turnOffBtn").addEventListener("click", async () => {
+      state.ledOn = false;
+      state.running = false;
+      setLedStatus();
+      await sendCommand("led_off");
+    });
+
+    $("startBtn").addEventListener("click", async () => {
+      if (state.running) {
+        state.running = false;
+        await sendCommand("pause_display");
+      } else {
+        state.ledOn = true;
+        state.running = true;
+        await sendCommand("start_display");
+      }
+      setLedStatus();
+    });
+
+    // Đồng hồ hiển thị theo thời gian trên thiết bị đang mở website.
+    function updateClock() {
+      const now = new Date();
+      $("clockValue").textContent = now.toLocaleTimeString("vi-VN", { hour12: false });
+    }
+
+    // Dữ liệu mẫu cho giao diện; thay bằng dữ liệu DHT11 nhận từ backend khi tích hợp.
+    function updateSensorDisplay(temperature, humidity) {
+      if (temperature !== null && temperature !== undefined && temperature !== "" && Number.isFinite(Number(temperature))) {
+        $("temperatureValue").textContent = `${Number(temperature).toFixed(1)}°C`;
+      }
+      if (humidity !== null && humidity !== undefined && humidity !== "" && Number.isFinite(Number(humidity))) {
+        $("humidityValue").textContent = `${Math.round(Number(humidity))}%`;
+      }
+    }
+
+    // Cho phép backend hoặc script khác cập nhật dữ liệu cảm biến trực tiếp.
+    window.addEventListener("matrix:sensor-data", (event) => {
+      const data = event.detail || {};
+      updateSensorDisplay(data.temperature, data.humidity);
+    });
+
+    async function refreshBackendStatus() {
+      try {
+        const response = await fetch(`${APP_CONFIG.apiBaseUrl}/api/status`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        const isOnline = data.esp32Online === true;
+        $("connectionStatus").classList.toggle("online", isOnline);
+        $("connectionText").textContent = isOnline ? "ESP32 ONLINE" : "ESP32 CHƯA KẾT NỐI";
+        if (typeof data.ledOn === "boolean") {
+          state.ledOn = data.ledOn;
+          $("ledStatusText").textContent = state.ledOn ? "LED đang bật" : "LED đang tắt";
+        }
+        if (typeof data.displayRunning === "boolean") {
+          state.running = data.displayRunning;
+          $("startBtn").classList.toggle("running", state.running);
+          $("startText").textContent = state.running ? "Tạm dừng hiển thị" : "Bắt đầu hiển thị";
+        }
+        if (data.demoMode) {
+          $("actionNotice").textContent = "Backend đang chạy DEMO. Thêm thông tin HiveMQ trên Render để gửi lệnh đến ESP32.";
+        }
+      } catch (error) {
+        $("connectionStatus").classList.remove("online");
+        $("connectionText").textContent = "SERVER CHƯA KẾT NỐI";
+        console.warn("Không lấy được trạng thái backend:", error);
+      }
+    }
+
+    async function refreshSensorData() {
+      try {
+        const response = await fetch(`${APP_CONFIG.apiBaseUrl}/api/data`, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        if (data.temperature !== null || data.humidity !== null) {
+          updateSensorDisplay(data.temperature, data.humidity);
+        }
+      } catch (error) {
+        console.warn("Không lấy được dữ liệu cảm biến:", error);
+      }
+    }
+
+    updateRange($("speedRange"), $("speedOutput"), "speed");
+    updateRange($("brightnessRange"), $("brightnessOutput"), "brightness");
+    $("charCounter").textContent = `${state.text.length} / 100`;
+    updateClock();
+    refreshBackendStatus();
+    refreshSensorData();
+    setInterval(updateClock, 1000);
+    // Poll status and DHT11 data from the backend every 3 seconds.
+    setInterval(() => {
+      refreshBackendStatus();
+      refreshSensorData();
+    }, 3000);
+  </script>
+</body>
+</html>
